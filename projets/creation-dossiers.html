@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Création de dossiers d'affaire — Théo Springer</title>
+  <meta name="description" content="Étude de cas : une application Windows en Python qui crée les dossiers d'affaire d'une entreprise et les synchronise avec l'Excel de suivi des devis.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+  <nav class="nav">
+    <div class="wrap nav-inner">
+      <a href="../index.html" class="brand"><span class="dot"></span>Théo Springer</a>
+      <div class="nav-links">
+        <a href="../index.html">Accueil</a>
+        <a href="../index.html#projets">Projets</a>
+        <a href="../about.html">À propos</a>
+        <a href="../parcours.html">Parcours</a>
+        <a href="https://github.com/Theo-Springer" target="_blank" rel="noopener" class="nav-cta">GitHub ↗</a>
+      </div>
+      <button class="burger" aria-label="Menu">☰</button>
+    </div>
+  </nav>
+
+  <main class="article">
+    <div class="wrap">
+      <a href="../index.html#projets" class="back-link mono">← Tous les projets</a>
+
+      <div class="reveal">
+        <span class="kicker mono">// PROJET 03 · OUTIL MÉTIER EN SERVICE</span>
+        <h1>Création de dossiers d'affaire</h1>
+        <p class="subtitle">Une application de bureau commandée par une entreprise : elle crée les dossiers d'affaire sur le serveur, toujours au même format, et rattrape ceux qui manquent à partir de l'Excel de suivi des devis.</p>
+      </div>
+
+      <div class="meta-bar reveal">
+        <div class="item"><div class="k">Stack</div><div class="v">Python · Tkinter · openpyxl · PyInstaller</div></div>
+        <div class="item"><div class="k">Contexte</div><div class="v">Demande réelle d'une entreprise</div></div>
+        <div class="item"><div class="k">Statut</div><div class="v">En service · v1.3.0</div></div>
+        <div class="item"><div class="k">Liens</div><div class="v"><a href="https://github.com/Theo-Springer/creation-dossiers" target="_blank" rel="noopener" class="accent">Code ↗</a></div></div>
+      </div>
+
+      <div class="prose reveal">
+        <h2>Le besoin</h2>
+        <p>Ce projet ne vient pas de moi : c'est une demande d'une entreprise. Chaque devis y donne lieu à un <strong>dossier d'affaire</strong> sur le lecteur partagé, rangé dans le dossier du client, avec un nom précis (numéro à 5 chiffres, initiales du chargé d'affaire, objet en majuscules) et six sous-dossiers toujours identiques : bordereaux de prix, cahier des charges, mails, offre commerciale, offre fournisseur, photos.</p>
+        <p>Créés à la main, ces dossiers finissaient avec des noms qui variaient d'une personne à l'autre, des sous-dossiers oubliés, parfois un numéro utilisé deux fois. Et l'Excel de suivi des devis, qui fait référence, ne correspondait plus toujours à ce qu'il y avait sur le serveur.</p>
+        <p>La demande était simple : un outil que n'importe qui dans l'équipe peut lancer depuis son bureau, sans rien installer, et qui rend l'erreur impossible.</p>
+
+        <h2>Ce que fait l'application</h2>
+        <p>Une petite fenêtre Windows avec deux usages. Le premier : choisir un client (la liste se filtre à chaque lettre tapée), saisir le numéro, les initiales et l'objet, cliquer sur <strong>Créer</strong>. Le second : <strong>Comparer avec l'Excel</strong>, qui lit le fichier de suivi, liste les dossiers manquants et les lignes à corriger, puis crée tout d'un clic après vérification.</p>
+        <p>Le programme est livré sous forme d'un <code>.exe</code> généré avec PyInstaller, posé sur le lecteur partagé avec un <code>config.json</code>. Les chemins, les sous-dossiers et les colonnes de l'Excel se règlent dans ce fichier, sans toucher au code ni recompiler.</p>
+
+        <h2>Refuser la saisie avant de toucher au disque</h2>
+        <p>Toute la fiabilité repose sur une seule fonction de contrôle, appelée aussi bien par la saisie manuelle que par la synchronisation Excel. Elle renvoie la liste complète des erreurs, pour que l'utilisateur corrige tout en une fois au lieu de découvrir les problèmes un par un.</p>
+
+        <div class="code-block">
+          <div class="code-head"><span class="file mono">main.py</span><span class="dots"><span></span><span></span><span></span></span></div>
+          <pre><code class="language-python">def verifier(client, numero, initiales, objet):
+    """Renvoie la liste des erreurs. Liste vide = tout est bon."""
+    erreurs = []
+    numero_valide = len(numero) == 5 and numero.isdigit()
+
+    if client == "":
+        erreurs.append("Le client est vide")
+    elif nom_interdit(client):
+        erreurs.append(f"Le nom du client contient un caractère interdit ({INTERDITS})")
+
+    if not numero_valide:
+        erreurs.append("Le numéro d'affaire doit contenir 5 chiffres")
+
+    if not initiales.isalpha():
+        erreurs.append("Les initiales doivent contenir uniquement des lettres")
+
+    if objet == "":
+        erreurs.append("L'objet est vide")
+    elif nom_interdit(objet):
+        erreurs.append(f"L'objet contient un caractère interdit ({INTERDITS})")
+
+    # Un numéro d'affaire est unique dans toute l'entreprise, pas seulement chez un client
+    if numero_valide:
+        existant = affaire_existe(numero)
+        if existant is not None:
+            erreurs.append(f"Le numéro existe déjà chez {existant.parent.name} : {existant.name}")
+
+    return erreurs</code></pre>
+        </div>
+
+        <div class="code-note"><strong>Le raisonnement :</strong> Windows refuse certains caractères (<code>\ / : * ? " &lt; &gt; |</code>) et les noms qui finissent par un point. Plutôt que de laisser le système planter au moment du <code>mkdir</code>, je bloque en amont avec un message en français que tout le monde comprend. Le contrôle de doublon cherche le numéro chez <em>tous</em> les clients, car c'est la règle métier réelle.</div>
+
+        <h2>Faire correspondre l'Excel et le serveur</h2>
+        <p>L'Excel de suivi contient des milliers de lignes, et les noms de clients n'y sont pas toujours écrits comme sur le serveur. Certains clients ont aussi changé de nom : leur dossier s'appelle par exemple <code>NOUVEAU NOM (EX ANCIEN NOM)</code>. La comparaison devait donc reconnaître un client sous plusieurs formes, sans jamais deviner en cas de doute.</p>
+
+        <div class="code-block">
+          <div class="code-head"><span class="file mono">main.py</span><span class="dots"><span></span><span></span><span></span></span></div>
+          <pre><code class="language-python">def comparer_excel():
+    existants = numeros_existants()     # un seul parcours du serveur, puis un set
+
+    # Chaque dossier client est indexé sous toutes ses clés : nom complet, nom court, ancien nom
+    clients, ambigus = {}, set()
+    for nom in liste_clients():
+        for cle in cles_client(nom):
+            if cle in clients and clients[cle] != nom:
+                ambigus.add(cle)        # deux dossiers pour une même clé : on refusera de choisir
+            else:
+                clients[cle] = nom
+
+    a_creer, problemes, deja_vus = [], [], set()
+    for numero_ligne, client, affaire, objet in lire_excel():
+        numero = affaire.upper().replace(" ", "")[:5]
+        if numero in existants:
+            continue                    # le dossier existe déjà : rien à faire
+        if numero in deja_vus:
+            problemes.append((numero_ligne, f"Le numéro {numero} apparaît plusieurs fois"))
+            continue
+        deja_vus.add(numero)
+        # ... client ambigu ou introuvable → à corriger, sinon vérification puis à créer
+    return a_creer, problemes</code></pre>
+        </div>
+
+        <div class="code-note"><strong>À retenir :</strong> Relire le lecteur réseau pour chacune des milliers de lignes serait beaucoup trop lent. Je charge donc une seule fois tous les numéros existants dans un <code>set</code>, où chaque test est instantané. Et quand un nom de client correspond à deux dossiers, l'outil ne choisit pas au hasard : il signale la ligne. Sur des données d'entreprise, mieux vaut un « à corriger » qu'un dossier rangé au mauvais endroit.</div>
+
+        <h2>Une fenêtre qui ne se fige pas</h2>
+        <p>Sur les postes Windows, la lecture d'un gros Excel sur le réseau prenait plusieurs secondes et la fenêtre affichait « Ne répond pas ». Les utilisateurs pensaient que le programme avait planté. J'ai déplacé la lecture dans un thread, et la fenêtre vient vérifier toutes les 100 ms si le travail est fini.</p>
+
+        <div class="code-block">
+          <div class="code-head"><span class="file mono">main.py</span><span class="dots"><span></span><span></span><span></span></span></div>
+          <pre><code class="language-python">def on_comparer():
+    bouton_excel.state(["disabled"])    # pas de double clic pendant la lecture
+    fenetre.config(cursor="watch")
+    resultat = {}
+
+    def travail():
+        try:
+            resultat["donnees"] = comparer_excel()
+        except Exception as erreur:
+            resultat["erreur"] = erreur     # l'erreur est traitée côté interface, pas dans le thread
+
+    thread = threading.Thread(target=travail, daemon=True)
+    thread.start()
+    fenetre.after(100, surveiller, thread, resultat)
+
+
+def surveiller(thread, resultat):
+    if thread.is_alive():
+        fenetre.after(100, surveiller, thread, resultat)    # pas fini : on repasse dans 100 ms
+        return
+    bouton_excel.state(["!disabled"])
+    fenetre.config(cursor="")
+    # ... messages adaptés : Excel introuvable, verrouillé, feuille absente...</code></pre>
+        </div>
+
+        <div class="code-note"><strong>Le raisonnement :</strong> Tkinter n'accepte pas qu'un autre thread modifie la fenêtre. Le thread se contente donc de calculer et de déposer son résultat dans un dictionnaire, et c'est la boucle de l'interface, via <code>after()</code>, qui l'affiche. Chaque erreur prévisible (fichier verrouillé par un collègue, feuille renommée) a son propre message.</div>
+
+        <h2>Ce que j'en retiens</h2>
+        <p>C'est mon premier projet avec un vrai client derrière, et ça change tout. Le code n'était qu'une partie du travail : comprendre la convention de nommage, recueillir les retours après chaque version, corriger les cas réels (clients renommés, Excel non enregistré, lenteurs du réseau) et écrire une documentation pour des utilisateurs qui ne sont pas développeurs. Seize commits en quelques jours, de la v1 à la v1.3.0, chacun répondant à un retour du terrain.</p>
+        <div class="chips">
+          <span class="chip">Recueil du besoin</span><span class="chip">Python</span><span class="chip">Tkinter</span><span class="chip">openpyxl</span><span class="chip">Threads</span><span class="chip">PyInstaller</span><span class="chip">Documentation utilisateur</span>
+        </div>
+      </div>
+
+      <div class="hero-actions reveal" style="margin-top:52px;">
+        <a href="crestfall.html" class="btn btn-primary">Projet suivant : Crestfall →</a>
+        <a href="../index.html#projets" class="btn btn-ghost">Tous les projets</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <span class="muted">© 2026 Théo Springer</span>
+      <div class="socials">
+        <a href="https://github.com/Theo-Springer" target="_blank" rel="noopener">GitHub</a>
+        <a href="mailto:theo.springer.iut@gmail.com">Email</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="../assets/js/main.js"></script>
+</body>
+</html>
