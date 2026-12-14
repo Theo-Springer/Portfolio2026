@@ -8,7 +8,7 @@ Portfolio personnel développé en HTML, CSS et JavaScript, sans framework. Thè
 
 - Landing page épurée avec une sélection de projets
 - Page **À propos** : profil, stack maîtrisée et utilisée, répartition des langages
-- Page **Parcours** : formation (BTS NDRC) et objectifs (BUT Informatique / BTS SIO)
+- Page **Parcours** : formation (BTS NDRC) et objectifs (BUT Informatique / BTS SIO / licence)
 - Six études de cas projet, chacune avec des traces de code réelles et leurs explications
 
 ## Structure
